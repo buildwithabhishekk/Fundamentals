@@ -1,0 +1,130 @@
+openapi: 3.1.0
+
+info:
+  title: my-express-API
+  description: Users, Authentication and DB playground
+  version: 1.0.0
+
+servers:
+  - url: https://api.codewithabhishek.in/api/v1
+    description: Production
+  - url: https://staging-api.codewithabhishek.in/api/v1
+    description: Staging
+
+components:
+  parameters:
+    LimitParam:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable, machine-readable error identifier
+          example: USER_NOT_FOUND
+        message:
+          type: string
+          description: Human-readable explanation, safe to log or display
+
+  securitySchemas:
+    bearerAuth: # arbitrary name - referenced below
+      type: http
+      scheme: bearer
+      bearerFormat: JWT # optional hint, documentation only
+
+  responses:
+    UnauthorizedError:
+      description: Access token is missing ot invalid
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+security:
+  - bearerAuth: [] # applied globally ro every operation
+
+paths:
+  /users:
+    get:
+      operationId: listUsers
+      summary: Returns all users
+      description: Returns a paginated list of user accounts.
+      responses:
+        "200":
+          description: A JSON array of usernames
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+    post:
+      operationId: createUser
+      security: [] # public signup - overrides the global default
+      
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                displayName: { type: string }
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  email: { type: string }
+                  displayName: { type: string }
+        "409":
+          description: Email is already registered
+
+  /users/{userId}:
+    get:
+      operationId: getUserById
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            $ref: "#/components/schemas/User"
+          description: The user's unique id
+
+    patch:
+      responses:
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+
+  /orders:
+    get:
+      operationId: listOrders
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - in: query
+          name: offset
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: status
+          required: false
+          schema:
+            { type: string, enum: [pending, confirmed, delivered, cancelled] }
