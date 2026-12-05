@@ -1,0 +1,8 @@
+body{
+  padding: 23px;
+}
+
+.error{
+  color: "000000";
+  font-style: italic;
+}
